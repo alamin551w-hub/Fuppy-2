@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Hello, World!</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Flappy Multiverse</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+        
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-purple: #9d00ff;
+            --classic-yellow: #f7d302;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none; /* Disable all browser gestures for Android optimization */
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #050505 100%);
+        }
+
+        canvas {
+            display: block;
+            image-rendering: auto;
+            /* Full screen for mobile */
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .glass-panel {
+            background: rgba(10, 10, 25, 0.9);
+            backdrop-filter: blur(15px);
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 2px solid var(--neon-blue);
+            border-radius: 24px; /* Slightly rounder for Android look */
+            text-align: center;
+            pointer-events: auto;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            max-width: 90%;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .mode-btn, .pause-nav-btn {
+            display: block;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 16px; /* Larger touch target */
+            margin: 12px 0;
+            color: #ccc;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+        }
+
+        .mode-btn:active, .pause-nav-btn:active {
+            background: rgba(0, 243, 255, 0.2);
+            transform: scale(0.98);
+        }
+
+        .mode-btn.active {
+            background: var(--neon-blue);
+            color: #000;
+            font-weight: 700;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .start-btn {
+            margin-top: 20px;
+            padding: 18px 40px;
+            background: white;
+            color: black;
+            font-weight: 700;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        #live-score {
+            font-size: 100px;
+            font-weight: 700;
+            opacity: 0.3;
+            transition: opacity 0.3s;
+        }
+
+        #timer-display {
+            position: absolute;
+            top: 70px;
+            font-size: 28px;
+            color: var(--neon-purple);
+            text-shadow: 0 0 10px var(--neon-purple);
+            font-weight: bold;
+        }
+
+        #pause-trigger {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            width: 55px; /* Larger for mobile thumbs */
+            height: 55px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            pointer-events: auto;
+            color: white;
+            transition: all 0.2s;
+            z-index: 50;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <!-- Main Menu -->
+        <div id="main-menu" class="glass-panel w-80">
+            <h1 class="text-3xl font-bold mb-6 tracking-widest text-white">NEO-FLAP</h1>
+            
+            <div class="mb-6">
+                <p class="text-[12px] text-gray-500 mb-4 tracking-widest">CHOOSE REALITY</p>
+                <button class="mode-btn active" onclick="setMode('CLASSIC', this)">Classic</button>
+                <button class="mode-btn" onclick="setMode('ZEN', this)">Zen Mode</button>
+                <button class="mode-btn" onclick="setMode('CHAOS', this)">Chaos Loop</button>
+            </div>
+
+            <button class="start-btn w-full" onclick="startGame()">INITIATE</button>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="pause-menu" class="glass-panel w-80 hidden">
+            <h2 class="text-xl font-bold mb-6 tracking-widest text-white">PAUSED</h2>
+            <div class="space-y-4">
+                <button class="pause-nav-btn" onclick="togglePause()">RESUME</button>
+                <button class="pause-nav-btn" onclick="startGame()">RESTART</button>
+                <button class="pause-nav-btn" style="border-color: #ef4444; color: #ef4444;" onclick="showMenu()">QUIT</button>
+            </div>
+        </div>
+
+        <!-- Game Over -->
+        <div id="game-over" class="glass-panel hidden">
+            <h2 id="over-title" class="text-2xl mb-2 text-red-500 font-bold">FAILURE</h2>
+            <div class="my-6">
+                <p class="text-xs text-gray-400">FINAL SCORE</p>
+                <p id="final-score" class="text-5xl font-bold">0</p>
+            </div>
+            <button class="start-btn" onclick="showMenu()">CONTINUE</button>
+        </div>
+
+        <div id="pause-trigger" class="hidden" onclick="togglePause()">
+            <svg id="pause-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
+            </svg>
+        </div>
+
+        <div id="timer-display" class="hidden">01:00</div>
+        <div id="live-score" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden pointer-events-none">0</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const ui = {
+        main: document.getElementById('main-menu'),
+        pause: document.getElementById('pause-menu'),
+        over: document.getElementById('game-over'),
+        overTitle: document.getElementById('over-title'),
+        score: document.getElementById('live-score'),
+        finalScore: document.getElementById('final-score'),
+        timer: document.getElementById('timer-display'),
+        pauseTrigger: document.getElementById('pause-trigger')
+    };
+
+    // --- Audio System ---
+    const AudioEngine = {
+        ctx: null,
+        init() {
+            if (!this.ctx) {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        },
+        playJump() {
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, this.ctx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.1);
+        },
+        playScore() {
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+            osc.frequency.setValueAtTime(800, this.ctx.currentTime + 0.05);
+            gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.2);
+        },
+        playCrash() {
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+            osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.3);
+        }
+    };
+
+    const MODES = {
+        CLASSIC: { gravity: 0.28, jump: -5.8, speed: 3.5, gap: 200, color: '#f7d302', type: 'natural' },
+        ZEN: { gravity: 0.15, jump: -4.5, speed: 4.5, gap: 999, color: '#9d00ff', type: 'tech', timeLimit: 60 },
+        CHAOS: { gravity: 0.42, jump: -7.5, speed: 6.0, gap: 170, color: '#ff00ff', type: 'standard' }
+    };
+
+    let currentMode = 'CLASSIC';
+    let bird, pipes, particles, orbs, score, gameActive, isPaused, frameCount, timeLeft;
+    let bgStars = [];
+
+    function init() {
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // Generate stars
+        for(let i=0; i<80; i++) {
+            bgStars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2,
+                speed: Math.random() * 0.4 + 0.1
+            });
+        }
+
+        const handleInput = (e) => {
+            if (e.target.closest('button') || e.target.closest('#pause-trigger')) return;
+            if (gameActive && !isPaused) {
+                bird.velocity = MODES[currentMode].jump;
+                createJumpParticles();
+                AudioEngine.playJump();
+            }
+        };
+
+        // Keyboard support
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
+            if (e.code === 'Space' || e.code === 'ArrowUp') handleInput(e);
+        });
+
+        // Touch support (Optimized for Android)
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleInput(e);
+        }, { passive: false });
+
+        // Mouse fallback
+        canvas.addEventListener('mousedown', handleInput);
+    }
+
+    function resizeCanvas() {
+        // Mobile uses full viewport
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        // Reposition bird on resize
+        if (bird) bird.x = canvas.width * 0.25;
+    }
+
+    function setMode(mode, btn) {
+        currentMode = mode;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        AudioEngine.init(); // Warm up context
+    }
+
+    function togglePause() {
+        if (!gameActive) return;
+        isPaused = !isPaused;
+        
+        if (isPaused) {
+            ui.pause.classList.remove('hidden');
+            ui.pauseTrigger.classList.add('hidden');
+        } else {
+            ui.pause.classList.add('hidden');
+            ui.pauseTrigger.classList.remove('hidden');
+            requestAnimationFrame(update);
+        }
+    }
+
+    function showMenu() {
+        gameActive = false;
+        isPaused = false;
+        ui.over.classList.add('hidden');
+        ui.pause.classList.add('hidden');
+        ui.main.classList.remove('hidden');
+        ui.score.classList.add('hidden');
+        ui.timer.classList.add('hidden');
+        ui.pauseTrigger.classList.add('hidden');
+    }
+
+    function startGame() {
+        AudioEngine.init();
+        const config = MODES[currentMode];
+        bird = {
+            x: canvas.width * 0.25,
+            y: canvas.height / 2,
+            velocity: 0,
+            rotation: 0,
+            size: currentMode === 'CLASSIC' ? 20 : 16
+        };
+        pipes = [];
+        particles = [];
+        orbs = [];
+        score = 0;
+        frameCount = 0;
+        gameActive = true;
+        isPaused = false;
+
+        ui.main.classList.add('hidden');
+        ui.over.classList.add('hidden');
+        ui.pause.classList.add('hidden');
+        ui.score.classList.remove('hidden');
+        ui.pauseTrigger.classList.remove('hidden');
+        ui.score.innerText = '0';
+        ui.score.style.color = config.color;
+
+        if (config.timeLimit) {
+            timeLeft = config.timeLimit;
+            ui.timer.classList.remove('hidden');
+            updateTimerUI();
+        } else {
+            ui.timer.classList.add('hidden');
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    function updateTimerUI() {
+        const mins = Math.floor(timeLeft / 60);
+        const secs = Math.floor(timeLeft % 60);
+        ui.timer.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function createJumpParticles() {
+        const color = MODES[currentMode].color;
+        for(let i=0; i<5; i++) {
+            particles.push({
+                x: bird.x - 10,
+                y: bird.y,
+                vx: -Math.random() * 2 - 1,
+                vy: (Math.random() - 0.5) * 4,
+                life: 0.6,
+                color: color
+            });
+        }
+    }
+
+    function drawWorld() {
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        bgStars.forEach(s => {
+            if (!isPaused) s.y += s.speed;
+            if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        const gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.height);
+        gradient.addColorStop(0, 'transparent');
+        gradient.addColorStop(1, MODES[currentMode].color + '10');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0,0, canvas.width, canvas.height);
+    }
+
+    function drawBird() {
+        const type = MODES[currentMode].type;
+        ctx.save();
+        ctx.translate(bird.x, bird.y);
+        
+        bird.rotation = Math.min(Math.PI/4, Math.max(-Math.PI/6, bird.velocity * 0.1));
+        ctx.rotate(bird.rotation);
+
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = MODES[currentMode].color;
+
+        if (type === 'natural') {
+            ctx.fillStyle = '#f7d302';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bird.size * 1.2, bird.size, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Wing
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            let wingY = bird.velocity < 0 ? -6 : 3;
+            ctx.ellipse(-10, wingY, 12, 7, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Eye
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(10, -6, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(13, -6, 3, 0, Math.PI * 2);
+            ctx.fill();
+            // Beak
+            ctx.fillStyle = '#ff4d4d';
+            ctx.beginPath();
+            ctx.moveTo(14, 0);
+            ctx.lineTo(28, 5);
+            ctx.lineTo(14, 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+        } else if (type === 'tech') {
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.moveTo(bird.size * 1.5, 0);
+            ctx.lineTo(-bird.size, -bird.size);
+            ctx.lineTo(-bird.size * 0.5, 0);
+            ctx.lineTo(-bird.size, bird.size);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = MODES[currentMode].color;
+            ctx.globalAlpha = 0.6;
+            ctx.fillRect(-bird.size * 1.8, -3, bird.size, 6);
+
+        } else {
+            ctx.fillStyle = '#222';
+            ctx.strokeStyle = MODES[currentMode].color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-bird.size, -bird.size, bird.size * 2, bird.size * 2, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = MODES[currentMode].color;
+            ctx.fillRect(2, -8, bird.size - 4, 6);
+        }
+
+        ctx.restore();
+    }
+
+    function drawPipes() {
+        const config = MODES[currentMode];
+        pipes.forEach(p => {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = config.color;
+            ctx.strokeStyle = config.color;
+            ctx.lineWidth = 3;
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+
+            // Top Pipe
+            ctx.beginPath();
+            ctx.roundRect(p.x, -10, 70, p.top + 10, [0, 0, 15, 15]);
+            ctx.fill();
+            ctx.stroke();
+
+            // Bottom Pipe
+            ctx.beginPath();
+            ctx.roundRect(p.x, canvas.height - p.bottom, 70, p.bottom + 10, [15, 15, 0, 0]);
+            ctx.fill();
+            ctx.stroke();
+        });
+    }
+
+    function drawZenOrbs() {
+        orbs.forEach((o, i) => {
+            if (!isPaused) o.x -= MODES[currentMode].speed;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#9d00ff';
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            const dist = Math.hypot(bird.x - o.x, bird.y - o.y);
+            if (dist < 35) {
+                score++;
+                ui.score.innerText = score;
+                orbs.splice(i, 1);
+                createParticles(o.x, o.y, '#9d00ff');
+                AudioEngine.playScore();
+            }
+        });
+    }
+
+    function createParticles(x, y, color) {
+        for(let i=0; i<15; i++) {
+            particles.push({
+                x, y,
+                vx: (Math.random() - 0.5) * 12,
+                vy: (Math.random() - 0.5) * 12,
+                life: 1.0,
+                color
+            });
+        }
+    }
+
+    function update() {
+        if (!gameActive || isPaused) return;
+
+        drawWorld();
+        const config = MODES[currentMode];
+
+        bird.velocity += config.gravity;
+        bird.y += bird.velocity;
+
+        if (config.timeLimit) {
+            timeLeft -= 1/60;
+            if (frameCount % 60 === 0) updateTimerUI();
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                updateTimerUI();
+                endGame(true);
+                return;
+            }
+        }
+
+        if (currentMode === 'ZEN') {
+            if (frameCount % 45 === 0) {
+                orbs.push({ x: canvas.width + 50, y: Math.random() * (canvas.height - 160) + 80 });
+            }
+            drawZenOrbs();
+        } else {
+            if (frameCount % Math.floor(65 * (4 / config.speed)) === 0) {
+                const minH = 120;
+                const maxH = canvas.height - config.gap - minH;
+                const top = Math.random() * (maxH - minH) + minH;
+                pipes.push({ x: canvas.width, top, bottom: canvas.height - top - config.gap, passed: false });
+            }
+            
+            pipes.forEach((p, i) => {
+                p.x -= config.speed;
+                if (!p.passed && bird.x > p.x + 70) {
+                    score++;
+                    p.passed = true;
+                    ui.score.innerText = score;
+                    AudioEngine.playScore();
+                }
+                if (p.x < -100) pipes.splice(i, 1);
+
+                // Collision detection
+                if (bird.x + 12 > p.x && bird.x - 12 < p.x + 70) {
+                    if (bird.y - 12 < p.top || bird.y + 12 > canvas.height - p.bottom) {
+                        endGame();
+                    }
+                }
+            });
+            drawPipes();
+        }
+
+        // Screen boundaries
+        if (bird.y > canvas.height + 20 || bird.y < -20) endGame();
+
+        drawBird();
+
+        // Particles
+        particles.forEach((p, i) => {
+            p.x += p.vx; p.y += p.vy; p.life -= 0.025;
+            if (p.life <= 0) particles.splice(i, 1);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.life;
+            ctx.fillRect(p.x, p.y, 4, 4);
+            ctx.globalAlpha = 1;
+        });
+
+        frameCount++;
+        requestAnimationFrame(update);
+    }
+
+    function endGame(timeUp = false) {
+        if (!gameActive) return;
+        gameActive = false;
+        ui.pauseTrigger.classList.add('hidden');
+        createParticles(bird.x, bird.y, MODES[currentMode].color);
+        AudioEngine.playCrash();
+        
+        // Android-style haptic feedback simulation (vibration if supported)
+        if (window.navigator.vibrate) window.navigator.vibrate(100);
+
+        setTimeout(() => {
+            ui.score.classList.add('hidden');
+            ui.timer.classList.add('hidden');
+            ui.over.classList.remove('hidden');
+            ui.finalScore.innerText = score;
+            if (timeUp) {
+                ui.overTitle.innerText = "TIME EXPIRED";
+                ui.overTitle.style.color = "#9d00ff";
+            } else {
+                ui.overTitle.innerText = "SYSTEM FAILURE";
+                ui.overTitle.style.color = "#ef4444";
+            }
+        }, 600);
+    }
+
+    init();
+</script>
+</body>
+</html>
+  <body>
+      <h1 class="title">Hello World!</h1>
+      <p id="currentTime"></p>
+      <script src="script.js"></script>
+  </body>
+</html>
